@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Santa admin</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:560px;margin:24px auto;padding:0 16px;color:#2b1d1a}input,textarea{width:100%;padding:9px;margin:6px 0;font:inherit;box-sizing:border-box}textarea{height:210px}button{padding:10px 16px;margin:6px 6px 6px 0;font:inherit;cursor:pointer}.ok{color:#1f7a4d}.err{color:#b3261e}</style>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="config.js"></script></head><body>
+<h1>🎅 Santa admin</h1>
+<p>This page never shows who got whom.</p>
+<div id="login"><input id="em" type="email" placeholder="Admin email"><input id="pw" type="password" placeholder="Password"><button id="in">Sign in</button></div>
+<div id="panel" hidden>
+<h2>People</h2>
+<p>One per line: <code>Name | partner's name</code> (partner is optional).</p>
+<textarea id="ppl">Ydemar | Mrs. Gasper
+Mrs. Gasper | Ydemar
+MJ | Mark
+Mark | MJ
+Roe Anne | Ryan
+Ryan | Roe Anne
+Jay | Lyra
+Lyra | Jay
+Datta</textarea>
+<button id="save">Save list</button>
+<h2>Progress</h2><div id="prog">…</div>
+<h2>Reset</h2>
+<p>Deletes everyone’s key, wishlist and the draw. Keeps the list above.</p>
+<button id="reset">Reset everything</button>
+</div>
+<div id="msg"></div>
+<script>
+var $=function(i){return document.getElementById(i)};
+firebase.initializeApp(FIREBASE_CONFIG);
+var au=firebase.auth(),fs=firebase.firestore(),n=0;
+function say(t,bad){$('msg').className=bad?'err':'ok';$('msg').textContent=t}
+$('in').onclick=function(){au.signInWithEmailAndPassword($('em').value,$('pw').value).catch(function(){say('Sign-in failed.',1)})};
+au.onAuthStateChanged(function(u){$('login').hidden=!!u;$('panel').hidden=!u;if(u)start()});
+function slug(s){return s.toLowerCase().replace(/[^a-z0-9]/g,'')}
+async function start(){
+ var s=await fs.doc('setup/main').get();
+ if(s.exists){var ps=s.data().people,nm={};ps.forEach(function(p){nm[p.id]=p.name});n=ps.length;
+  $('ppl').value=ps.map(function(p){return p.name+(p.ex&&p.ex[0]?' | '+nm[p.ex[0]]:'')}).join('\n')}
+ fs.collection('people').onSnapshot(function(q){var d=0;q.forEach(function(x){if(x.data().done)d++});$('prog').textContent=q.size+' signed up, '+d+' finished their wishlist'+(n?' (of '+n+')':'')})}
+$('save').onclick=async function(){
+ var rows=$('ppl').value.split('\n').map(function(l){var a=l.split('|');return{name:a[0].trim(),pn:(a[1]||'').trim()}}).filter(function(r){return r.name});
+ if(rows.length<3){say('Need at least 3 people.',1);return}
+ var ids={};rows.forEach(function(r){ids[slug(r.name)]=1});
+ var ex={};rows.forEach(function(r){var a=slug(r.name),b=slug(r.pn);if(b&&ids[b]){(ex[a]=ex[a]||{})[b]=1;(ex[b]=ex[b]||{})[a]=1}});
+ var ps=rows.map(function(r){var id=slug(r.name);return{id:id,name:r.name,ex:Object.keys(ex[id]||{})}});
+ try{await fs.doc('setup/main').set({people:ps});n=ps.length;say('Saved '+ps.length+' people.')}catch(e){say('Could not save. Check your rules.',1)}};
+$('reset').onclick=async function(){
+ if(!confirm('Delete all keys, wishlists and the draw?'))return;
+ try{var q=await fs.collection('people').get();for(var i=0;i<q.docs.length;i++)await q.docs[i].ref.delete();
+  await fs.doc('draw/main').delete();say('Everything was reset.')}catch(e){say('Reset failed.',1)}};
+</script></body></html>
