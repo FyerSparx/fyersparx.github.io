@@ -30,10 +30,11 @@ Datta</textarea>
 <div id="msg"></div>
 <script>
 var $=function(i){return document.getElementById(i)};
-firebase.initializeApp(FIREBASE_CONFIG);
+try{firebase.initializeApp(FIREBASE_CONFIG)}catch(e){}
 var au=firebase.auth(),fs=firebase.firestore(),n=0;
 function say(t,bad){$('msg').className=bad?'err':'ok';$('msg').textContent=t}
-$('in').onclick=function(){au.signInWithEmailAndPassword($('em').value,$('pw').value).catch(function(){say('Sign-in failed.',1)})};
+$('in').onclick=function(){say('Signing in…');au.signInWithEmailAndPassword($('em').value.trim(),$('pw').value).catch(function(e){say('Sign-in failed: '+(e.code||e.message),1)})};
+if(/PASTE/.test(FIREBASE_CONFIG.apiKey))say('config.js still has the PASTE placeholders. Add your Firebase details first.',1);
 au.onAuthStateChanged(function(u){$('login').hidden=!!u;$('panel').hidden=!u;if(u)start()});
 function slug(s){return s.toLowerCase().replace(/[^a-z0-9]/g,'')}
 async function start(){
