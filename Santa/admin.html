@@ -30,12 +30,15 @@ Datta</textarea>
 <div id="msg"></div>
 <script>
 var $=function(i){return document.getElementById(i)};
-try{firebase.initializeApp(FIREBASE_CONFIG)}catch(e){}
-var au=firebase.auth(),fs=firebase.firestore(),n=0;
+var au,fs,n=0,bad='';
 function say(t,bad){$('msg').className=bad?'err':'ok';$('msg').textContent=t}
-$('in').onclick=function(){say('Signing in…');au.signInWithEmailAndPassword($('em').value.trim(),$('pw').value).catch(function(e){say('Sign-in failed: '+(e.code||e.message),1)})};
-if(/PASTE/.test(FIREBASE_CONFIG.apiKey))say('config.js still has the PASTE placeholders. Add your Firebase details first.',1);
-au.onAuthStateChanged(function(u){$('login').hidden=!!u;$('panel').hidden=!u;if(u)start()});
+if(typeof firebase==='undefined')bad='The Firebase scripts did not load. Check your internet connection or ad blocker.';
+else if(typeof FIREBASE_CONFIG==='undefined')bad='config.js was not found. It must sit in the same folder as admin.html.';
+else if(/PASTE/.test(FIREBASE_CONFIG.apiKey))bad='config.js still has the PASTE placeholders. Add your Firebase details first.';
+else{try{firebase.initializeApp(FIREBASE_CONFIG);au=firebase.auth();fs=firebase.firestore()}catch(e){bad='Setup problem: '+e.message}}
+if(bad)say(bad,1);
+$('in').onclick=function(){if(bad||!au){say(bad||'Not set up.',1);return}say('Signing in…');au.signInWithEmailAndPassword($('em').value.trim(),$('pw').value).catch(function(e){say('Sign-in failed: '+(e.code||e.message),1)})};
+if(au)au.onAuthStateChanged(function(u){$('login').hidden=!!u;$('panel').hidden=!u;if(u)start()});
 function slug(s){return s.toLowerCase().replace(/[^a-z0-9]/g,'')}
 async function start(){
  var s=await fs.doc('setup/main').get();
